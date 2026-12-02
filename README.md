@@ -4,8 +4,8 @@ API REST v1 para solicitar CAE y consultar comprobantes electrónicos de CUIT au
 
 1. Solicitá al administrador una API Key, la URL del despliegue y permisos `read`, `issue` o `pdf` para cada CUIT necesario.
 2. Enviá `Authorization: Bearer <api-key>` en cada consulta. Guardá la clave en un gestor de secretos del lado servidor.
-3. Consultá los parámetros fiscales del CUIT. Para emitir, construí un JSON como [el ejemplo ficticio](invoice.example.json) y asignale una `Idempotency-Key` única.
-4. Enviá el JSON a `POST /api/v1/invoices` con `Content-Type: application/json`. Guardá el UID devuelto y los datos fiscales autorizados.
+3. Para mostrar el selector del CRM, consultá `GET /api/v1/companies/{cuit}/fiscal-parameters/points-of-sale` y usá los registros de `items` con `selectable: true`. Enviá su `Nro` como número en `pointOfSale`. La API acepta el punto confirmado por ARCA sin alta local previa y aplica las restricciones administrativas que existan.
+4. Enviá un JSON como [el ejemplo ficticio](invoice.example.json) a `POST /api/v1/invoices` con `Content-Type: application/json` y una `Idempotency-Key` única generada por el CRM. El HTTP 201 incluye número y CAE. Guardá el UID y los datos fiscales devueltos.
 5. Si recibís 202, consultá la URL de estado. Si se interrumpe el POST, repetilo con la misma clave y el mismo cuerpo. Un cambio de cuerpo con la misma clave devuelve 409.
 6. Generá la representación a partir del snapshot, CAE, vencimiento y URL del QR fiscal. Para solicitar un PDF al servidor, creá un trabajo, consultá su estado y descargalo antes de expirar.
 

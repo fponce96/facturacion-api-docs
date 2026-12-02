@@ -152,7 +152,7 @@
           "Comprobantes"
         ],
         "summary": "Solicitar CAE",
-        "description": "Requiere issue sobre el CUIT. La clave se aísla por aplicación y ambiente. El primer CAE autorizado devuelve 201 y una repetición autorizada 200. 202 indica pendiente o incierto. Los rechazos fiscales terminales incluyen el comprobante. Una repetición consulta la misma operación. Seguir Location o consultationUrl.",
+        "description": "Requiere issue sobre el CUIT. La API acepta los puntos CAE vigentes informados por ARCA sin alta local previa. Una restricción administrativa existente conserva su efecto. La clave se aísla por aplicación y ambiente. El primer CAE autorizado devuelve 201 y una repetición autorizada 200. 202 indica pendiente o incierto. Los rechazos fiscales terminales incluyen el comprobante. Una repetición consulta la misma operación. Seguir Location o consultationUrl.",
         "responses": {
           "400": {
             "description": "Solicitud o parámetros inválidos.",
@@ -1291,7 +1291,7 @@
           "ARCA"
         ],
         "summary": "Consultar catálogo fiscal",
-        "description": "Requiere read o issue sobre el CUIT. Los códigos provienen de catálogos oficiales por ambiente. voucherClass filtra condiciones IVA del receptor; admite A, B o C.",
+        "description": "Requiere read o issue sobre el CUIT. Los códigos provienen de catálogos oficiales por ambiente. En points-of-sale, selectable indica si el punto está vigente para CAE en ARCA y permitido por la política local del punto. voucherClass filtra condiciones IVA del receptor; admite A, B o C.",
         "responses": {
           "400": {
             "description": "Solicitud o parámetros inválidos.",
@@ -4893,6 +4893,12 @@
             "items": {
               "type": "object",
               "description": "Registro del catálogo oficial de ARCA.",
+              "properties": {
+                "selectable": {
+                  "type": "boolean",
+                  "description": "En el catálogo points-of-sale indica si el punto puede aparecer en el selector del CRM. Las restricciones por tipo se aplican al emitir."
+                }
+              },
               "additionalProperties": {
                 "type": [
                   "string",
