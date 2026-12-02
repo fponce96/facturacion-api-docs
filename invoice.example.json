@@ -1,0 +1,37 @@
+{
+  "issuerCuit": "30000000007",
+  "recipient": {
+    "documentType": 99,
+    "documentNumber": "0",
+    "vatCondition": 5
+  },
+  "pointOfSale": 1,
+  "voucherType": 11,
+  "concept": 1,
+  "issueDate": "2026-01-02",
+  "items": [
+    {
+      "description": "Artículo de ejemplo",
+      "quantity": "1",
+      "unitPrice": "100.00",
+      "discount": "0.00",
+      "amount": "100.00"
+    }
+  ],
+  "amounts": {
+    "total": "100.00",
+    "nonTaxed": "0.00",
+    "net": "100.00",
+    "exempt": "0.00",
+    "vat": "0.00",
+    "tributes": "0.00"
+  },
+  "vat": [],
+  "tributes": [],
+  "currency": "PES",
+  "exchangeRate": "1",
+  "consumerTransparency": {
+    "vatIncluded": "0.00",
+    "otherNationalIndirectTaxes": "0.00"
+  }
+}
