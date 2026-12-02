@@ -3,7 +3,7 @@
   "info": {
     "title": "Facturación API",
     "version": "1.0.0",
-    "description": "Facturación electrónica multi-CUIT mediante ARCA. Los datos de los ejemplos son ficticios. Autenticación Bearer, permisos actuales por CUIT, rate limit general por aplicación configurable (120 en 60 s por defecto) y un límite adicional para nuevas generaciones PDF. Los 429 incluyen Retry-After. El ambiente fiscal lo selecciona el despliegue. La versión mayor forma parte de la URL."
+    "description": "Facturación electrónica multi-CUIT mediante ARCA. Los datos de los ejemplos son ficticios. Autenticación Bearer, permisos actuales por CUIT, rate limit general por aplicación configurable (120 en 60 s por defecto) y un límite adicional para nuevas generaciones PDF. Las rutas autenticadas aplican, antes de autenticar, un límite por IP de conexión (600 por minuto por instancia por defecto) y un máximo de 16 autenticaciones simultáneas por instancia. Los 429 incluyen Retry-After. El ambiente fiscal lo selecciona el despliegue. La versión mayor forma parte de la URL."
   },
   "servers": [
     {
