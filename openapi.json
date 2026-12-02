@@ -1,0 +1,5183 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Facturación API",
+    "version": "1.0.0",
+    "description": "Facturación electrónica multi-CUIT mediante ARCA. Los datos de los ejemplos son ficticios. Autenticación Bearer, permisos actuales por CUIT, rate limit general por aplicación configurable (120 en 60 s por defecto) y un límite adicional para nuevas generaciones PDF. Los 429 incluyen Retry-After. El ambiente fiscal lo selecciona el despliegue. La versión mayor forma parte de la URL."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Servidor del despliegue"
+    }
+  ],
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Comprobantes",
+      "description": "Emisión y consultas de comprobantes"
+    },
+    {
+      "name": "PDF",
+      "description": "Trabajos de representación gráfica"
+    },
+    {
+      "name": "ARCA",
+      "description": "Servicios y catálogos fiscales"
+    },
+    {
+      "name": "Administración",
+      "description": "Identidades y permisos"
+    },
+    {
+      "name": "Operación",
+      "description": "Sondas de proceso y base de datos"
+    }
+  ],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "liveness",
+        "tags": [
+          "Operación"
+        ],
+        "summary": "Comprobar proceso HTTP",
+        "description": "Sonda pública de proceso.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Proceso activo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "readiness",
+        "tags": [
+          "Operación"
+        ],
+        "summary": "Comprobar acceso a PostgreSQL",
+        "description": "Sonda pública de disponibilidad.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Base accesible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/invoices": {
+      "post": {
+        "operationId": "issueInvoice",
+        "tags": [
+          "Comprobantes"
+        ],
+        "summary": "Solicitar CAE",
+        "description": "Requiere issue sobre el CUIT. La clave se aísla por aplicación y ambiente. El primer CAE autorizado devuelve 201 y una repetición autorizada 200. 202 indica pendiente o incierto. Los rechazos fiscales terminales incluyen el comprobante. Una repetición consulta la misma operación. Seguir Location o consultationUrl.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validación fiscal o rechazo terminal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Invoice"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Emisión ya autorizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL relativa de la operación.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "CAE autorizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL relativa de la operación.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Operación pendiente o incierta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL relativa de la operación.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{8,128}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceRequest"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listInvoices",
+        "tags": [
+          "Comprobantes"
+        ],
+        "summary": "Listar comprobantes",
+        "description": "Requiere read por CUIT. Fechas de emisión inclusivas. Cursor opaco y orden descendente por creación y UUID. Repetir filtros al paginar. El servidor filtra por su ambiente.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Página de comprobantes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoicePage"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cuit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "recipientDocumentType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99
+            }
+          },
+          {
+            "name": "recipientDocumentNumber",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,20}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "pointOfSale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99998
+            }
+          },
+          {
+            "name": "voucherType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8,
+                11,
+                12,
+                13
+              ]
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999999
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "uncertain",
+                "authorized",
+                "rejected"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/invoices/{uid}": {
+      "get": {
+        "operationId": "getInvoice",
+        "tags": [
+          "Comprobantes"
+        ],
+        "summary": "Consultar comprobante",
+        "description": "Requiere read sobre el CUIT. Devuelve el snapshot y todos los datos de representación.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Detalle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/invoices/{uid}/status": {
+      "get": {
+        "operationId": "getInvoiceStatus",
+        "tags": [
+          "Comprobantes"
+        ],
+        "summary": "Consultar estado",
+        "description": "Requiere read sobre el CUIT. Incluye resultado, observaciones, CAE y vencimiento al quedar autorizado.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Estado fiscal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceStatus"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/invoices/{uid}/pdf-jobs": {
+      "post": {
+        "operationId": "createPdfJob",
+        "tags": [
+          "PDF"
+        ],
+        "summary": "Pedir PDF asíncrono",
+        "description": "Requiere pdf sobre el CUIT y autorización fiscal. Por defecto hay dos trabajos nuevos cada 60 segundos por aplicación, una generación concurrente, espera de 30 segundos y caché de 24 horas. Reutiliza trabajo vigente de la aplicación y el comprobante.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Trabajo aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfJob"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "URL relativa de la operación.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/pdf-jobs/{job_id}": {
+      "get": {
+        "operationId": "getPdfJob",
+        "tags": [
+          "PDF"
+        ],
+        "summary": "Consultar trabajo PDF",
+        "description": "Requiere pdf sobre el CUIT y pertenencia del trabajo a la aplicación.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Estado del trabajo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PdfJob"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/pdf-jobs/{job_id}/download": {
+      "get": {
+        "operationId": "downloadPdf",
+        "tags": [
+          "PDF"
+        ],
+        "summary": "Descargar PDF",
+        "description": "Requiere pdf sobre el CUIT y pertenencia del trabajo a la aplicación. Disponible hasta la expiración.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "El PDF expiró.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Archivo PDF.",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "description": "Nombre de descarga.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/fiscal/health": {
+      "get": {
+        "operationId": "fiscalHealth",
+        "tags": [
+          "ARCA"
+        ],
+        "summary": "Consultar FEDummy",
+        "description": "Requiere credencial activa. Estado reportado por WSFEv1.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de ARCA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Estado de WSFEv1.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalHealth"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{cuit}/fiscal-parameters/{kind}": {
+      "get": {
+        "operationId": "getParameters",
+        "tags": [
+          "ARCA"
+        ],
+        "summary": "Consultar catálogo fiscal",
+        "description": "Requiere read o issue sobre el CUIT. Los códigos provienen de catálogos oficiales por ambiente. voucherClass filtra condiciones IVA del receptor; admite A, B o C.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de ARCA.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Catálogo oficial.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalParameters"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "voucher-types",
+                "document-types",
+                "concepts",
+                "currencies",
+                "vat-rates",
+                "tributes",
+                "receiver-vat-conditions",
+                "points-of-sale"
+              ]
+            }
+          },
+          {
+            "name": "voucherClass",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "A",
+                "B",
+                "C"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/companies": {
+      "post": {
+        "operationId": "createCompany",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Registrar empresa",
+        "description": "Requiere rol admin. CUIT único con dígito verificador válido.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Empresa registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Company"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompanyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/companies/{cuit}/points-of-sale/{environment}/{number}": {
+      "put": {
+        "operationId": "putPointOfSale",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Configurar punto de venta",
+        "description": "Requiere admin. Los tipos se autorizan localmente y se contrastan con los servicios fiscales.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Punto de venta configurado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointOfSale"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99998
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointOfSaleInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/companies/{cuit}/certificates/{environment}": {
+      "put": {
+        "operationId": "putCertificate",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Registrar o rotar certificado",
+        "description": "Atajo de alta o rotación para modalidad INDIVIDUAL. Valida coincidencia del titular y de la clave. Devuelve únicamente los metadatos.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Certificado activo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Certificate"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/applications": {
+      "post": {
+        "operationId": "createApplication",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Registrar aplicación",
+        "description": "Requiere admin. Crear luego una credencial con el endpoint de claves.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Aplicación registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/applications/{application_id}/keys": {
+      "post": {
+        "operationId": "createKey",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Generar clave",
+        "description": "Requiere admin. El secreto se entrega una vez. Para rotar, generar la nueva clave y revocar la anterior cuando se haya actualizado el consumidor.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Clave generada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Key"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/applications/{application_id}/keys/{key_id}": {
+      "delete": {
+        "operationId": "revokeKey",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Revocar clave",
+        "description": "Requiere admin. La revocación es idempotente.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Clave revocada."
+          }
+        },
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/applications/{application_id}/grants/{cuit}": {
+      "put": {
+        "operationId": "putGrant",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Actualizar permisos por CUIT",
+        "description": "Requiere admin. Establece el conjunto completo de permisos. Todos en false revocan el acceso.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Permisos configurados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Grant"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "application_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Grant"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/arca/identities": {
+      "post": {
+        "operationId": "createIdentity",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Registrar identidad autenticadora",
+        "description": "Registra el CUIT titular y un ambiente inmutables. Permite reutilizar una identidad central para varias empresas.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Identidad registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/arca/identities/{identity_id}": {
+      "get": {
+        "operationId": "getIdentity",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Consultar identidad autenticadora",
+        "description": "Devuelve metadatos del titular y del certificado activo.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Identidad.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/arca/identities/{identity_id}/certificate": {
+      "put": {
+        "operationId": "putIdentityCertificate",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Cargar o rotar certificado de una identidad",
+        "description": "Exige coincidencia de titular y clave. Una rotación invalida la verificación local previa. Devuelve únicamente los metadatos.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Certificado activo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityCertificate"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "identity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/companies/{cuit}/fiscal-auth/{environment}/{service}": {
+      "put": {
+        "operationId": "putFiscalAuth",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Seleccionar autenticación fiscal",
+        "description": "Selecciona identidad central o individual dentro del ambiente. En modalidad individual, el titular coincide con el CUIT emisor. CENTRAL_DELEGATED requiere un registro activo de delegación y autorización efectiva de ARCA.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Configuración actual.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalAuthentication"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "wsfe"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalAuthenticationInput"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getFiscalAuth",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Consultar configuración fiscal",
+        "description": "Devuelve modalidad, estado observado, vencimiento y metadatos. Los permisos se vuelven a evaluar en las operaciones fiscales.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Configuración actual.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalAuthentication"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "wsfe"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/companies/{cuit}/fiscal-auth/{environment}/{service}/delegation": {
+      "put": {
+        "operationId": "putDelegation",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Registrar o deshabilitar una delegación local",
+        "description": "Registra los metadatos de una delegación y permite bloquearla localmente. Verificar su vigencia en ARCA. Los cambios en el portal oficial se realizan por separado.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño de la solicitud supera el máximo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no aceptado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Regla fiscal o datos de negocio inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Configuración actual.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalAuthentication"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "wsfe"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DelegationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/companies/{cuit}/fiscal-auth/{environment}/{service}/verify": {
+      "post": {
+        "operationId": "verifyFiscalAuth",
+        "tags": [
+          "Administración"
+        ],
+        "summary": "Verificar autorización efectiva ante ARCA",
+        "description": "Realiza una consulta WSFEv1 autenticada con el CUIT representado. Reporta autorización confirmada, denegación, vencimiento, delegación revocada, configuración incompleta o indisponibilidad.",
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permiso insuficiente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso inexistente o fuera del alcance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Resultado observado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalAuthentication"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "cuit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "homologation",
+                "production"
+              ]
+            }
+          },
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "wsfe"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "API Key",
+        "description": "Clave de aplicación. El rol admin habilita operaciones administrativas. La lectura, emisión y PDF requieren permisos por CUIT."
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]+$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "requestId"
+        ],
+        "examples": [
+          {
+            "code": "VALIDATION_ERROR",
+            "message": "Solicitud inválida",
+            "requestId": "req-1"
+          }
+        ]
+      },
+      "FiscalMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "Amounts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "total": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "nonTaxed": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "net": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "exempt": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "vat": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "tributes": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "total",
+          "nonTaxed",
+          "net",
+          "exempt",
+          "vat",
+          "tributes"
+        ]
+      },
+      "Vat": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "base": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "id",
+          "base",
+          "amount"
+        ]
+      },
+      "Tribute": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "base": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "rate": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,6})?$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "base",
+          "rate",
+          "amount"
+        ]
+      },
+      "Associated": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "voucherType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13
+            ]
+          },
+          "pointOfSale": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99998
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999999
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "voucherType",
+          "pointOfSale",
+          "number",
+          "issueDate"
+        ]
+      },
+      "Transparency": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vatIncluded": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          },
+          "otherNationalIndirectTaxes": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+          }
+        },
+        "required": [
+          "vatIncluded",
+          "otherNationalIndirectTaxes"
+        ]
+      },
+      "InvoiceRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "issuerCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "recipient": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "documentType": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "documentNumber": {
+                "type": "string",
+                "pattern": "^[0-9]{1,20}$"
+              },
+              "vatCondition": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "documentType",
+              "documentNumber",
+              "vatCondition"
+            ]
+          },
+          "pointOfSale": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99998
+          },
+          "voucherType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13
+            ]
+          },
+          "concept": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3
+            ]
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "serviceFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "serviceTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "paymentDue": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,6})?$"
+                },
+                "unitPrice": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,6})?$"
+                },
+                "discount": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,2})?$"
+                }
+              },
+              "required": [
+                "description",
+                "quantity",
+                "unitPrice",
+                "discount",
+                "amount"
+              ]
+            },
+            "maxItems": 250,
+            "minItems": 1
+          },
+          "amounts": {
+            "$ref": "#/components/schemas/Amounts"
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Vat"
+            },
+            "maxItems": 10
+          },
+          "tributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tribute"
+            },
+            "maxItems": 50
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{3}$"
+          },
+          "exchangeRate": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,6})?$"
+          },
+          "sameCurrencyPayment": {
+            "type": "boolean"
+          },
+          "associated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Associated"
+            },
+            "maxItems": 100
+          },
+          "consumerTransparency": {
+            "$ref": "#/components/schemas/Transparency"
+          }
+        },
+        "required": [
+          "issuerCuit",
+          "recipient",
+          "pointOfSale",
+          "voucherType",
+          "concept",
+          "issueDate",
+          "items",
+          "amounts",
+          "vat",
+          "tributes",
+          "currency",
+          "exchangeRate"
+        ],
+        "description": "Montos y cantidades decimales como cadenas. Ítems suman neto + exento + no gravado. Conceptos 2 y 3 requieren período y vencimiento. Notas requieren comprobantes asociados. Cotización PES = 1. El emisor se completa con el registro del CUIT y se congela en el snapshot.",
+        "examples": [
+          {
+            "issuerCuit": "30000000007",
+            "recipient": {
+              "documentType": 99,
+              "documentNumber": "0",
+              "vatCondition": 5
+            },
+            "pointOfSale": 1,
+            "voucherType": 11,
+            "concept": 1,
+            "issueDate": "2026-01-02",
+            "items": [
+              {
+                "description": "Artículo de ejemplo",
+                "quantity": "1",
+                "unitPrice": "100.00",
+                "discount": "0.00",
+                "amount": "100.00"
+              }
+            ],
+            "amounts": {
+              "total": "100.00",
+              "nonTaxed": "0.00",
+              "net": "100.00",
+              "exempt": "0.00",
+              "vat": "0.00",
+              "tributes": "0.00"
+            },
+            "vat": [],
+            "tributes": [],
+            "currency": "PES",
+            "exchangeRate": "1",
+            "consumerTransparency": {
+              "vatIncluded": "0.00",
+              "otherNationalIndirectTaxes": "0.00"
+            }
+          }
+        ]
+      },
+      "CompanyInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "taxCondition": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "monotax",
+              "exempt"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "grossIncomeRegistration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "activityStartDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "cuit",
+          "legalName",
+          "taxCondition",
+          "address",
+          "grossIncomeRegistration",
+          "activityStartDate"
+        ]
+      },
+      "Company": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "legalName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "taxCondition": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "monotax",
+              "exempt"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "grossIncomeRegistration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "activityStartDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "id",
+          "cuit",
+          "legalName",
+          "taxCondition",
+          "address",
+          "grossIncomeRegistration",
+          "activityStartDate"
+        ]
+      },
+      "Snapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "issuer": {
+            "$ref": "#/components/schemas/Company"
+          },
+          "request": {
+            "$ref": "#/components/schemas/InvoiceRequest"
+          }
+        },
+        "required": [
+          "issuer",
+          "request"
+        ]
+      },
+      "InvoiceStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uncertain",
+              "authorized",
+              "rejected"
+            ]
+          },
+          "issuerCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "pointOfSale": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99998
+          },
+          "voucherType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13
+            ]
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cae": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{14}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caeExpiresOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "consultationUrl": {
+            "type": "string",
+            "pattern": "^/api/v1/invoices/"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiscalMessage"
+            }
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiscalMessage"
+            }
+          }
+        },
+        "required": [
+          "uid",
+          "status",
+          "issuerCuit",
+          "pointOfSale",
+          "voucherType",
+          "number",
+          "cae",
+          "caeExpiresOn",
+          "issueDate",
+          "environment",
+          "consultationUrl",
+          "updatedAt",
+          "errors",
+          "observations"
+        ],
+        "examples": [
+          {
+            "uid": "a0000000-0000-4000-8000-000000000001",
+            "status": "authorized",
+            "issuerCuit": "30000000007",
+            "pointOfSale": 1,
+            "voucherType": 11,
+            "number": 1,
+            "cae": "00000000000000",
+            "caeExpiresOn": "2026-01-12",
+            "issueDate": "2026-01-02",
+            "environment": "homologation",
+            "consultationUrl": "/api/v1/invoices/a0000000-0000-4000-8000-000000000001",
+            "updatedAt": "2026-01-02T15:00:00.000Z",
+            "errors": [],
+            "observations": []
+          }
+        ]
+      },
+      "Invoice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uncertain",
+              "authorized",
+              "rejected"
+            ]
+          },
+          "issuerCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "pointOfSale": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99998
+          },
+          "voucherType": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13
+            ]
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cae": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]{14}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caeExpiresOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "consultationUrl": {
+            "type": "string",
+            "pattern": "^/api/v1/invoices/"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiscalMessage"
+            }
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiscalMessage"
+            }
+          },
+          "companyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Snapshot"
+          },
+          "pdf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PdfData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "uid",
+          "status",
+          "issuerCuit",
+          "pointOfSale",
+          "voucherType",
+          "number",
+          "cae",
+          "caeExpiresOn",
+          "issueDate",
+          "environment",
+          "consultationUrl",
+          "updatedAt",
+          "errors",
+          "observations",
+          "companyId",
+          "applicationId",
+          "data",
+          "pdf",
+          "createdAt"
+        ],
+        "examples": [
+          {
+            "uid": "a0000000-0000-4000-8000-000000000001",
+            "status": "authorized",
+            "issuerCuit": "30000000007",
+            "pointOfSale": 1,
+            "voucherType": 11,
+            "number": 1,
+            "cae": "00000000000000",
+            "caeExpiresOn": "2026-01-12",
+            "issueDate": "2026-01-02",
+            "environment": "homologation",
+            "consultationUrl": "/api/v1/invoices/a0000000-0000-4000-8000-000000000001",
+            "updatedAt": "2026-01-02T15:00:00.000Z",
+            "errors": [],
+            "observations": [],
+            "companyId": "c0000000-0000-4000-8000-000000000001",
+            "applicationId": "d0000000-0000-4000-8000-000000000001",
+            "data": {
+              "issuer": {
+                "id": "c0000000-0000-4000-8000-000000000001",
+                "cuit": "30000000007",
+                "legalName": "Empresa ficticia",
+                "taxCondition": "monotax",
+                "address": "Calle de ejemplo 100",
+                "grossIncomeRegistration": "Exento",
+                "activityStartDate": "2020-01-01"
+              },
+              "request": {
+                "issuerCuit": "30000000007",
+                "recipient": {
+                  "documentType": 99,
+                  "documentNumber": "0",
+                  "vatCondition": 5
+                },
+                "pointOfSale": 1,
+                "voucherType": 11,
+                "concept": 1,
+                "issueDate": "2026-01-02",
+                "items": [
+                  {
+                    "description": "Artículo de ejemplo",
+                    "quantity": "1",
+                    "unitPrice": "100.00",
+                    "discount": "0.00",
+                    "amount": "100.00"
+                  }
+                ],
+                "amounts": {
+                  "total": "100.00",
+                  "nonTaxed": "0.00",
+                  "net": "100.00",
+                  "exempt": "0.00",
+                  "vat": "0.00",
+                  "tributes": "0.00"
+                },
+                "vat": [],
+                "tributes": [],
+                "currency": "PES",
+                "exchangeRate": "1",
+                "consumerTransparency": {
+                  "vatIncluded": "0.00",
+                  "otherNationalIndirectTaxes": "0.00"
+                }
+              }
+            },
+            "pdf": {
+              "qrUrl": "https://www.arca.gob.ar/fe/qr/?p=ZXplbXBsbw%3D%3D",
+              "jobsUrl": "/api/v1/invoices/a0000000-0000-4000-8000-000000000001/pdf-jobs",
+              "voucherLabel": "Factura C"
+            },
+            "createdAt": "2026-01-02T15:00:00.000Z"
+          }
+        ]
+      },
+      "InvoicePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Invoice"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "PdfData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "qrUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "jobsUrl": {
+            "type": "string",
+            "pattern": "^/api/v1/invoices/"
+          },
+          "voucherLabel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "qrUrl",
+          "jobsUrl",
+          "voucherLabel"
+        ]
+      },
+      "PdfJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceUid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "failed",
+              "expired"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "downloadUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^/api/v1/pdf-jobs/"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "invoiceUid",
+          "status",
+          "createdAt",
+          "availableAt",
+          "expiresAt",
+          "error",
+          "downloadUrl"
+        ],
+        "examples": [
+          {
+            "id": "b0000000-0000-4000-8000-000000000001",
+            "invoiceUid": "a0000000-0000-4000-8000-000000000001",
+            "status": "queued",
+            "createdAt": "2026-01-02T15:00:00.000Z",
+            "availableAt": "2026-01-02T15:00:30.000Z",
+            "expiresAt": null,
+            "error": null,
+            "downloadUrl": null
+          }
+        ]
+      },
+      "ApplicationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "consumer",
+              "admin"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ]
+      },
+      "Application": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "consumer",
+              "admin"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "Key": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "applicationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "apiKey": {
+            "type": "string",
+            "pattern": "^fak_[0-9a-f]{32}\\.[A-Za-z0-9_-]{43}$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "apiKey",
+          "createdAt"
+        ]
+      },
+      "Grant": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "read": {
+            "type": "boolean"
+          },
+          "issue": {
+            "type": "boolean"
+          },
+          "pdf": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read",
+          "issue",
+          "pdf"
+        ]
+      },
+      "PointOfSaleInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "voucherTypes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8,
+                11,
+                12,
+                13
+              ]
+            },
+            "maxItems": 9,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "enabled",
+          "voucherTypes"
+        ]
+      },
+      "PointOfSale": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99998
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "voucherTypes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                6,
+                7,
+                8,
+                11,
+                12,
+                13
+              ]
+            },
+            "maxItems": 9,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "cuit",
+          "environment",
+          "number",
+          "enabled",
+          "voucherTypes"
+        ]
+      },
+      "CertificateInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "certificate": {
+            "type": "string",
+            "minLength": 40,
+            "maxLength": 16000,
+            "writeOnly": true
+          },
+          "privateKey": {
+            "type": "string",
+            "minLength": 40,
+            "maxLength": 24000,
+            "writeOnly": true
+          },
+          "passphrase": {
+            "type": "string",
+            "maxLength": 100,
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "certificate",
+          "privateKey"
+        ]
+      },
+      "Certificate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "cuit",
+          "environment",
+          "fingerprint",
+          "expiresAt"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "FiscalHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "appServer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "dbServer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "authServer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "environment",
+          "appServer",
+          "dbServer",
+          "authServer"
+        ]
+      },
+      "FiscalParameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voucher-types",
+              "document-types",
+              "concepts",
+              "currencies",
+              "vat-rates",
+              "tributes",
+              "receiver-vat-conditions",
+              "points-of-sale"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Registro del catálogo oficial de ARCA.",
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "integer",
+                  "boolean",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "environment",
+          "kind",
+          "items"
+        ]
+      },
+      "IdentityInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "holderCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "holderCuit",
+          "environment",
+          "label"
+        ]
+      },
+      "Identity": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holderCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "certificate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityCertificate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "holderCuit",
+          "environment",
+          "label",
+          "certificate"
+        ]
+      },
+      "IdentityCertificate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fingerprint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "fingerprint",
+          "expiresAt"
+        ]
+      },
+      "FiscalAuthenticationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "CENTRAL_DELEGATED",
+              "INDIVIDUAL"
+            ]
+          },
+          "identityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "mode",
+          "identityId"
+        ]
+      },
+      "FiscalAuthentication": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "wsfe"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "CENTRAL_DELEGATED",
+              "INDIVIDUAL"
+            ]
+          },
+          "identityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holderCuit": {
+            "type": "string",
+            "pattern": "^[0-9]{11}$"
+          },
+          "certificateExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delegation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Delegation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unverified",
+              "authorized",
+              "denied",
+              "revoked",
+              "expired",
+              "unavailable",
+              "misconfigured"
+            ]
+          },
+          "checkedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fiscalCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cuit",
+          "environment",
+          "service",
+          "mode",
+          "identityId",
+          "holderCuit",
+          "certificateExpiresAt",
+          "delegation",
+          "status",
+          "checkedAt",
+          "fiscalCode"
+        ]
+      },
+      "DelegationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active"
+        ]
+      },
+      "Delegation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "reference",
+          "expiresAt"
+        ]
+      }
+    }
+  }
+}
