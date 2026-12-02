@@ -215,7 +215,7 @@
             }
           },
           "422": {
-            "description": "Validación fiscal o rechazo terminal.",
+            "description": "Validación fiscal en formato Problem o rechazo terminal con el comprobante. Para corregir un rechazo terminal, enviar una solicitud nueva con otra Idempotency-Key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3444,6 +3444,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflicto de estado o de idempotencia.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3735,7 +3745,7 @@
               },
               "documentNumber": {
                 "type": "string",
-                "pattern": "^[0-9]{1,20}$"
+                "pattern": "^[0-9]{1,11}$"
               },
               "vatCondition": {
                 "type": "integer",
@@ -3757,7 +3767,8 @@
               "documentType",
               "documentNumber",
               "vatCondition"
-            ]
+            ],
+            "description": "WSFEv1 admite hasta 11 dígitos en documentNumber para esta operación."
           },
           "pointOfSale": {
             "type": "integer",
@@ -3864,7 +3875,7 @@
           },
           "exchangeRate": {
             "type": "string",
-            "pattern": "^(0|[1-9][0-9]{0,12})(\\.[0-9]{1,6})?$"
+            "pattern": "^(0|[1-9][0-9]{0,3})(\\.[0-9]{1,6})?$"
           },
           "sameCurrencyPayment": {
             "type": "boolean"
@@ -3878,6 +3889,10 @@
           },
           "consumerTransparency": {
             "$ref": "#/components/schemas/Transparency"
+          },
+          "issuer": {
+            "$ref": "#/components/schemas/CompanyInput",
+            "description": "Datos del emisor opcionales en la solicitud. Deben coincidir con el registro administrativo del CUIT. El snapshot incorpora los datos completos."
           }
         },
         "required": [
@@ -3894,7 +3909,7 @@
           "currency",
           "exchangeRate"
         ],
-        "description": "Montos y cantidades decimales como cadenas. Ítems suman neto + exento + no gravado. Conceptos 2 y 3 requieren período y vencimiento. Notas requieren comprobantes asociados. Cotización PES = 1. El emisor se completa con el registro del CUIT y se congela en el snapshot.",
+        "description": "Montos y cantidades decimales como cadenas. Ítems suman neto + exento + no gravado. Conceptos 2 y 3 requieren período y vencimiento. Notas requieren comprobantes asociados. Cotización PES = 1. El emisor se completa con el registro del CUIT y se congela en el snapshot. Para consumidores finales se requiere consumerTransparency. Receptores identificados requieren nombre y domicilio. El cuerpo puede repetir los datos registrales del emisor para que el API compruebe su coincidencia.",
         "examples": [
           {
             "issuerCuit": "30000000007",
@@ -4044,7 +4059,8 @@
         "required": [
           "issuer",
           "request"
-        ]
+        ],
+        "description": "Registro inmutable del emisor y cuerpo original de solicitud."
       },
       "InvoiceStatus": {
         "type": "object",
@@ -4061,7 +4077,8 @@
               "uncertain",
               "authorized",
               "rejected"
-            ]
+            ],
+            "description": "pending: la solicitud espera procesamiento o acceso a ARCA. uncertain: se reservó número o se inició un envío y la autorización está en reconciliación. authorized: ARCA confirmó el CAE. rejected: rechazo terminal."
           },
           "issuerCuit": {
             "type": "string",
@@ -4406,7 +4423,7 @@
               }
             },
             "pdf": {
-              "qrUrl": "https://www.arca.gob.ar/fe/qr/?p=ZXplbXBsbw%3D%3D",
+              "qrUrl": "https://www.arca.gob.ar/fe/qr/?p=eyJ2ZXIiOjEsImZlY2hhIjoiMjAyNi0wMS0wMiIsImN1aXQiOjMwMDAwMDAwMDA3LCJwdG9WdGEiOjEsInRpcG9DbXAiOjExLCJucm9DbXAiOjEsImltcG9ydGUiOjEwMCwibW9uZWRhIjoiUEVTIiwiY3R6IjoxLCJ0aXBvQ29kQXV0IjoiRSIsImNvZEF1dCI6MH0%3D",
               "jobsUrl": "/api/v1/invoices/a0000000-0000-4000-8000-000000000001/pdf-jobs",
               "voucherLabel": "Factura C"
             },
@@ -4486,7 +4503,8 @@
               "completed",
               "failed",
               "expired"
-            ]
+            ],
+            "description": "queued: espera disponibilidad. processing: render en curso. completed: caché descargable. failed: generación fallida. expired: expiró la caché."
           },
           "createdAt": {
             "type": "string",

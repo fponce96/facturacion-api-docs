@@ -25,3 +25,5 @@ La autenticación de consumidores sigue usando API Keys por aplicación. El admi
 Registrá la identidad y su certificado bajo `/api/v1/admin/arca/identities`. Configurá la empresa mediante `PUT /api/v1/admin/companies/{cuit}/fiscal-auth/{environment}/wsfe`. En modalidad central, completá el trámite oficial, registrá el vínculo en `/delegation` y ejecutá `POST …/verify`. `GET` sobre la configuración muestra la última comprobación y el vencimiento. Usá `/verify` para actualizar la comprobación. La revocación local bloquea el representado inmediatamente. La revocación oficial se gestiona en el portal de ARCA.
 
 Para homologación usá [WSASS](https://www.arca.gob.ar/ws/WSASS/html/crearautorizacion.html). En producción aplicá el [procedimiento de delegación de ARCA](https://www.arca.gob.ar/ws/WSAA/ADMINREL.DelegarWS.pdf).
+
+Si la operación queda `uncertain`, mantené el UID y la clave de idempotencia y consultá el estado. Al corregir un rechazo terminal, usá una clave nueva. El objeto `data` contiene el snapshot con los datos registrales del emisor congelados al recibir la solicitud.
