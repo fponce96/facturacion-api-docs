@@ -1284,6 +1284,108 @@
         }
       }
     },
+    "/api/v1/companies": {
+      "get": {
+        "operationId": "listIssuers",
+        "tags": [
+          "ARCA"
+        ],
+        "summary": "Listar CUIT emisores accesibles con la clave",
+        "description": "Devuelve únicamente los CUIT con permiso issue para la aplicación autenticada, ordenados por CUIT. Para continuar la página reenviá nextCursor como cursor. La autorización fiscal vigente ante ARCA se comprueba al consultar los puntos de venta.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{11}$"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Solicitud o parámetros inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credencial ausente, inválida o revocada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de solicitudes por aplicación.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Segundos hasta un nuevo intento.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3600
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Servicio temporalmente indisponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "CUIT habilitados para emitir con la clave utilizada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuerPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/companies/{cuit}/fiscal-parameters/{kind}": {
       "get": {
         "operationId": "getParameters",
@@ -5200,6 +5302,52 @@
           "active",
           "reference",
           "expiresAt"
+        ]
+      },
+      "IssuerPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "type": "string",
+            "enum": [
+              "homologation",
+              "production"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cuit": {
+                  "type": "string",
+                  "pattern": "^[0-9]{11}$"
+                },
+                "legalName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cuit",
+                "legalName"
+              ]
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{11}$"
+          }
+        },
+        "required": [
+          "environment",
+          "items",
+          "nextCursor"
         ]
       }
     }
